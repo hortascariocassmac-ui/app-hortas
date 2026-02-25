@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,30 +28,70 @@ export default function RankingsScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>("ap");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("year");
   const [selectedYear, setSelectedYear] = useState(2026);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
 
   const availableYears = [2026, 2025, 2024, 2023];
 
   const { data: apData, isLoading: apLoading } = trpc.demo.byAP.useQuery({ year: selectedYear });
   const { data: topHortas, isLoading: hortasLoading } = trpc.demo.topHortas.useQuery({
-    limit: 20,
+    limit: 100,
     year: selectedYear,
   });
-
   const { data: percaptaData, isLoading: percaptaLoading } = trpc.demo.rankingByPercapta.useQuery({
-    limit: 20,
+    limit: 100,
     year: selectedYear,
   });
 
   const isLoading = apLoading || hortasLoading || percaptaLoading;
-  const maxPercaptaValue = percaptaData ? Math.max(...percaptaData.map(h => h.producaoPercapta ?? 0), 1) : 1;
+
+  // Normalize search query for accent-insensitive matching
+  const normalizeText = (text: string) =>
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+  const normalizedQuery = normalizeText(searchQuery.trim());
+
+  // Filtered AP data: match AP name or "AP X"
+  const filteredApData = useMemo(() => {
+    if (!apData) return [];
+    if (!normalizedQuery) return apData;
+    return apData.filter((ap) => {
+      const apLabel = normalizeText(ap.apName);
+      const apCode = normalizeText(`AP ${ap.ap}`);
+      return apLabel.includes(normalizedQuery) || apCode.includes(normalizedQuery);
+    });
+  }, [apData, normalizedQuery]);
+
+  // Filtered hortas: match name, bairro or AP
+  const filteredHortas = useMemo(() => {
+    if (!topHortas) return [];
+    if (!normalizedQuery) return topHortas;
+    return topHortas.filter((h) => {
+      const nome = normalizeText(h.nome);
+      const bairro = normalizeText(h.bairro ?? "");
+      const ap = normalizeText(`AP ${h.ap}`);
+      return nome.includes(normalizedQuery) || bairro.includes(normalizedQuery) || ap.includes(normalizedQuery);
+    });
+  }, [topHortas, normalizedQuery]);
+
+  // Filtered percapta: match name, bairro or AP
+  const filteredPercapta = useMemo(() => {
+    if (!percaptaData) return [];
+    if (!normalizedQuery) return percaptaData;
+    return percaptaData.filter((h) => {
+      const nome = normalizeText(h.nome);
+      const bairro = normalizeText(h.bairro ?? "");
+      const ap = normalizeText(`AP ${h.ap}`);
+      return nome.includes(normalizedQuery) || bairro.includes(normalizedQuery) || ap.includes(normalizedQuery);
+    });
+  }, [percaptaData, normalizedQuery]);
 
   const formatNumber = (num: number): string => {
-    if (num >= 1000000) {
-      return `${(num / 1000000).toFixed(1).replace(".", ",")}M`;
-    }
-    if (num >= 1000) {
-      return `${(num / 1000).toFixed(1).replace(".", ",")}K`;
-    }
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(".", ",")}M`;
+    if (num >= 1000) return `${(num / 1000).toFixed(1).replace(".", ",")}K`;
     return num.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   };
 
@@ -65,8 +106,16 @@ export default function RankingsScreen() {
     router.push(`/horta/${encodeURIComponent(nome)}` as any);
   };
 
-  const maxAPValue = apData ? Math.max(...apData.map(a => a.totalKg), 1) : 1;
-  const maxHortaValue = topHortas ? Math.max(...topHortas.map(h => h.producaoKg), 1) : 1;
+  const maxAPValue = filteredApData.length > 0 ? Math.max(...filteredApData.map(a => a.totalKg), 1) : 1;
+  const maxHortaValue = filteredHortas.length > 0 ? Math.max(...filteredHortas.map(h => h.producaoKg), 1) : 1;
+  const maxPercaptaValue = filteredPercapta.length > 0 ? Math.max(...filteredPercapta.map(h => h.producaoPercapta ?? 0), 1) : 1;
+
+  // Count of results for current view
+  const resultCount = viewMode === "ap"
+    ? filteredApData.length
+    : viewMode === "horta"
+    ? filteredHortas.length
+    : filteredPercapta.length;
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
@@ -74,6 +123,7 @@ export default function RankingsScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Header */}
         <View style={styles.header}>
@@ -82,6 +132,54 @@ export default function RankingsScreen() {
             Classificação de produção
           </ThemedText>
         </View>
+
+        {/* Search Bar */}
+        <View style={[
+          styles.searchContainer,
+          {
+            backgroundColor: colors.surface,
+            borderColor: searchFocused ? colors.tint : colors.border,
+          }
+        ]}>
+          <IconSymbol name="magnifyingglass" size={18} color={searchFocused ? colors.tint : colors.muted} />
+          <TextInput
+            style={[styles.searchInput, { color: colors.foreground }]}
+            placeholder="Buscar por nome, bairro ou AP..."
+            placeholderTextColor={colors.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {searchQuery.length > 0 && (
+            <Pressable
+              style={styles.clearButton}
+              onPress={() => setSearchQuery("")}
+            >
+              <IconSymbol name="xmark.circle.fill" size={18} color={colors.muted} />
+            </Pressable>
+          )}
+        </View>
+
+        {/* Search result count */}
+        {searchQuery.length > 0 && (
+          <View style={styles.resultCountRow}>
+            <ThemedText style={[styles.resultCountText, { color: colors.muted }]}>
+              {resultCount === 0
+                ? "Nenhum resultado encontrado"
+                : `${resultCount} resultado${resultCount !== 1 ? "s" : ""} encontrado${resultCount !== 1 ? "s" : ""}`}
+            </ThemedText>
+            {resultCount > 0 && (
+              <ThemedText style={[styles.resultCountText, { color: colors.tint }]}>
+                {" "}para "{searchQuery}"
+              </ThemedText>
+            )}
+          </View>
+        )}
 
         {/* Year Selector */}
         <View style={styles.yearSelector}>
@@ -107,10 +205,7 @@ export default function RankingsScreen() {
         {/* View Mode Selector */}
         <View style={[styles.segmentedControl, { backgroundColor: colors.surface }]}>
           <Pressable
-            style={[
-              styles.segmentButton,
-              viewMode === "ap" && { backgroundColor: colors.tint },
-            ]}
+            style={[styles.segmentButton, viewMode === "ap" && { backgroundColor: colors.tint }]}
             onPress={() => setViewMode("ap")}
           >
             <ThemedText style={[styles.segmentText, { color: viewMode === "ap" ? "#FFF" : colors.foreground }]}>
@@ -118,10 +213,7 @@ export default function RankingsScreen() {
             </ThemedText>
           </Pressable>
           <Pressable
-            style={[
-              styles.segmentButton,
-              viewMode === "horta" && { backgroundColor: colors.tint },
-            ]}
+            style={[styles.segmentButton, viewMode === "horta" && { backgroundColor: colors.tint }]}
             onPress={() => setViewMode("horta")}
           >
             <ThemedText style={[styles.segmentText, { color: viewMode === "horta" ? "#FFF" : colors.foreground }]}>
@@ -129,10 +221,7 @@ export default function RankingsScreen() {
             </ThemedText>
           </Pressable>
           <Pressable
-            style={[
-              styles.segmentButton,
-              viewMode === "percapta" && { backgroundColor: colors.tint },
-            ]}
+            style={[styles.segmentButton, viewMode === "percapta" && { backgroundColor: colors.tint }]}
             onPress={() => setViewMode("percapta")}
           >
             <ThemedText style={[styles.segmentText, { color: viewMode === "percapta" ? "#FFF" : colors.foreground }]}>
@@ -141,40 +230,42 @@ export default function RankingsScreen() {
           </Pressable>
         </View>
 
-        {/* Period Filter */}
-        <View style={styles.filterContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.filterChips}>
-              {[
-                { key: "year", label: "Anual" },
-                { key: "quarter", label: "Trimestre" },
-                { key: "month", label: "Mensal" },
-              ].map((filter) => (
-                <Pressable
-                  key={filter.key}
-                  style={[
-                    styles.filterChip,
-                    { borderColor: colors.border },
-                    periodFilter === filter.key && {
-                      backgroundColor: colors.tint + "15",
-                      borderColor: colors.tint,
-                    },
-                  ]}
-                  onPress={() => setPeriodFilter(filter.key as PeriodFilter)}
-                >
-                  <ThemedText
+        {/* Period Filter (only for AP and Horta views) */}
+        {viewMode !== "percapta" && (
+          <View style={styles.filterContainer}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.filterChips}>
+                {[
+                  { key: "year", label: "Anual" },
+                  { key: "quarter", label: "Trimestre" },
+                  { key: "month", label: "Mensal" },
+                ].map((filter) => (
+                  <Pressable
+                    key={filter.key}
                     style={[
-                      styles.filterChipText,
-                      { color: periodFilter === filter.key ? colors.tint : colors.muted },
+                      styles.filterChip,
+                      { borderColor: colors.border },
+                      periodFilter === filter.key && {
+                        backgroundColor: colors.tint + "15",
+                        borderColor: colors.tint,
+                      },
                     ]}
+                    onPress={() => setPeriodFilter(filter.key as PeriodFilter)}
                   >
-                    {filter.label}
-                  </ThemedText>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
-        </View>
+                    <ThemedText
+                      style={[
+                        styles.filterChipText,
+                        { color: periodFilter === filter.key ? colors.tint : colors.muted },
+                      ]}
+                    >
+                      {filter.label}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        )}
 
         {isLoading ? (
           <View style={styles.loadingContainer}>
@@ -182,60 +273,61 @@ export default function RankingsScreen() {
           </View>
         ) : (
           <View style={styles.rankingList}>
+            {/* ── Por AP ── */}
             {viewMode === "ap" ? (
-              apData?.map((ap, index) => {
-                const medalColor = getMedalColor(index);
-                const progressWidth = (ap.totalKg / maxAPValue) * 100;
-
-                return (
-                  <View
-                    key={ap.ap}
-                    style={[styles.rankingItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                  >
-                    <View style={styles.rankingLeft}>
-                      {medalColor ? (
-                        <View style={[styles.medalContainer, { backgroundColor: medalColor }]}>
-                          <IconSymbol name="trophy.fill" size={16} color="#FFF" />
-                        </View>
-                      ) : (
-                        <View style={[styles.rankNumber, { backgroundColor: colors.border }]}>
-                          <ThemedText style={[styles.rankNumberText, { color: colors.muted }]}>
-                            {index + 1}
+              filteredApData.length > 0 ? (
+                filteredApData.map((ap, index) => {
+                  const medalColor = getMedalColor(index);
+                  const progressWidth = (ap.totalKg / maxAPValue) * 100;
+                  return (
+                    <View
+                      key={ap.ap}
+                      style={[styles.rankingItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    >
+                      <View style={styles.rankingLeft}>
+                        {medalColor ? (
+                          <View style={[styles.medalContainer, { backgroundColor: medalColor }]}>
+                            <IconSymbol name="trophy.fill" size={16} color="#FFF" />
+                          </View>
+                        ) : (
+                          <View style={[styles.rankNumber, { backgroundColor: colors.border }]}>
+                            <ThemedText style={[styles.rankNumberText, { color: colors.muted }]}>
+                              {index + 1}
+                            </ThemedText>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.rankingContent}>
+                        <View style={styles.rankingHeader}>
+                          <ThemedText style={[styles.rankingName, { color: colors.foreground }]}>{ap.apName}</ThemedText>
+                          <ThemedText style={[styles.rankingValue, { color: colors.tint }]}>
+                            {formatNumber(ap.totalKg)} kg
                           </ThemedText>
                         </View>
-                      )}
-                    </View>
-
-                    <View style={styles.rankingContent}>
-                      <View style={styles.rankingHeader}>
-                        <ThemedText style={[styles.rankingName, { color: colors.foreground }]}>{ap.apName}</ThemedText>
-                        <ThemedText style={[styles.rankingValue, { color: colors.tint }]}>
-                          {formatNumber(ap.totalKg)} kg
+                        <View style={[styles.progressBarContainer, { backgroundColor: colors.border }]}>
+                          <View style={[styles.progressBar, { width: `${progressWidth}%` as any, backgroundColor: medalColor || colors.tint }]} />
+                        </View>
+                        <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>
+                          {ap.hortas.length} hortas
                         </ThemedText>
                       </View>
-
-                      <View style={[styles.progressBarContainer, { backgroundColor: colors.border }]}>
-                        <View
-                          style={[
-                            styles.progressBar,
-                            {
-                              width: `${progressWidth}%` as any,
-                              backgroundColor: medalColor || colors.tint,
-                            },
-                          ]}
-                        />
-                      </View>
-
-                      <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>
-                        {ap.hortas.length} hortas
-                      </ThemedText>
                     </View>
-                  </View>
-                );
-              })
+                  );
+                })
+              ) : (
+                <View style={styles.emptyState}>
+                  <IconSymbol name="magnifyingglass" size={40} color={colors.muted} />
+                  <ThemedText style={[styles.emptyTitle, { color: colors.foreground }]}>Sem resultados</ThemedText>
+                  <ThemedText style={[styles.emptyText, { color: colors.muted }]}>
+                    Nenhuma AP encontrada para "{searchQuery}"
+                  </ThemedText>
+                </View>
+              )
+
+            /* ── Percapta ── */
             ) : viewMode === "percapta" ? (
-              percaptaData && percaptaData.length > 0 ? (
-                percaptaData.map((horta, index) => {
+              filteredPercapta.length > 0 ? (
+                filteredPercapta.map((horta, index) => {
                   const medalColor = getMedalColor(index);
                   const progressWidth = ((horta.producaoPercapta ?? 0) / maxPercaptaValue) * 100;
                   return (
@@ -267,8 +359,11 @@ export default function RankingsScreen() {
                         </View>
                         <View style={styles.hortaMeta}>
                           <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>AP {horta.ap}</ThemedText>
+                          {horta.bairro ? (
+                            <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>· {horta.bairro}</ThemedText>
+                          ) : null}
                           {horta.numMutirantes != null && (
-                            <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>{horta.numMutirantes} multirantes</ThemedText>
+                            <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>· {horta.numMutirantes} mult.</ThemedText>
                           )}
                           <IconSymbol name="chevron.right" size={14} color={colors.muted} />
                         </View>
@@ -277,82 +372,89 @@ export default function RankingsScreen() {
                   );
                 })
               ) : (
-                <View style={styles.centerContent}>
+                <View style={styles.emptyState}>
+                  <IconSymbol name="magnifyingglass" size={40} color={colors.muted} />
+                  <ThemedText style={[styles.emptyTitle, { color: colors.foreground }]}>Sem resultados</ThemedText>
                   <ThemedText style={[styles.emptyText, { color: colors.muted }]}>
-                    Dados de percapta não disponíveis para {selectedYear}
+                    {searchQuery
+                      ? `Nenhuma horta encontrada para "${searchQuery}"`
+                      : `Dados de percapta não disponíveis para ${selectedYear}`}
                   </ThemedText>
                 </View>
               )
+
+            /* ── Por Horta ── */
             ) : (
-              topHortas?.map((horta, index) => {
-                const medalColor = getMedalColor(index);
-                const progressWidth = (horta.producaoKg / maxHortaValue) * 100;
-
-                return (
-                  <Pressable
-                    key={`${horta.nome}-${index}`}
-                    style={[styles.rankingItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                    onPress={() => navigateToHortaDetails(horta.nome)}
-                  >
-                    <View style={styles.rankingLeft}>
-                      {medalColor ? (
-                        <View style={[styles.medalContainer, { backgroundColor: medalColor }]}>
-                          <IconSymbol name="trophy.fill" size={16} color="#FFF" />
-                        </View>
-                      ) : (
-                        <View style={[styles.rankNumber, { backgroundColor: colors.border }]}>
-                          <ThemedText style={[styles.rankNumberText, { color: colors.muted }]}>
-                            {index + 1}
-                          </ThemedText>
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.rankingContent}>
-                      <View style={styles.rankingHeader}>
-                        <ThemedText style={[styles.rankingName, { color: colors.foreground }]} numberOfLines={1}>
-                          {horta.nome}
-                        </ThemedText>
-                        <ThemedText style={[styles.rankingValue, { color: colors.tint }]}>
-                          {formatNumber(horta.producaoKg)} kg
-                        </ThemedText>
-                      </View>
-
-                      <View style={[styles.progressBarContainer, { backgroundColor: colors.border }]}>
-                        <View
-                          style={[
-                            styles.progressBar,
-                            {
-                              width: `${progressWidth}%` as any,
-                              backgroundColor: medalColor || colors.tint,
-                            },
-                          ]}
-                        />
-                      </View>
-
-                      <View style={styles.hortaMeta}>
-                        <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>
-                          AP {horta.ap}
-                        </ThemedText>
-                        {horta.tipo && (
-                          <View style={[
-                            styles.typeBadge,
-                            { backgroundColor: horta.tipo === "Escolar" ? "#4A90D920" : colors.tint + "20" }
-                          ]}>
-                            <ThemedText style={[
-                              styles.typeBadgeText,
-                              { color: horta.tipo === "Escolar" ? "#4A90D9" : colors.tint }
-                            ]}>
-                              {horta.tipo}
+              filteredHortas.length > 0 ? (
+                filteredHortas.map((horta, index) => {
+                  const medalColor = getMedalColor(index);
+                  const progressWidth = (horta.producaoKg / maxHortaValue) * 100;
+                  return (
+                    <Pressable
+                      key={`${horta.nome}-${index}`}
+                      style={[styles.rankingItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                      onPress={() => navigateToHortaDetails(horta.nome)}
+                    >
+                      <View style={styles.rankingLeft}>
+                        {medalColor ? (
+                          <View style={[styles.medalContainer, { backgroundColor: medalColor }]}>
+                            <IconSymbol name="trophy.fill" size={16} color="#FFF" />
+                          </View>
+                        ) : (
+                          <View style={[styles.rankNumber, { backgroundColor: colors.border }]}>
+                            <ThemedText style={[styles.rankNumberText, { color: colors.muted }]}>
+                              {index + 1}
                             </ThemedText>
                           </View>
                         )}
-                        <IconSymbol name="chevron.right" size={14} color={colors.muted} />
                       </View>
-                    </View>
-                  </Pressable>
-                );
-              })
+                      <View style={styles.rankingContent}>
+                        <View style={styles.rankingHeader}>
+                          <ThemedText style={[styles.rankingName, { color: colors.foreground }]} numberOfLines={1}>
+                            {horta.nome}
+                          </ThemedText>
+                          <ThemedText style={[styles.rankingValue, { color: colors.tint }]}>
+                            {formatNumber(horta.producaoKg)} kg
+                          </ThemedText>
+                        </View>
+                        <View style={[styles.progressBarContainer, { backgroundColor: colors.border }]}>
+                          <View style={[styles.progressBar, { width: `${progressWidth}%` as any, backgroundColor: medalColor || colors.tint }]} />
+                        </View>
+                        <View style={styles.hortaMeta}>
+                          <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>
+                            AP {horta.ap}
+                          </ThemedText>
+                          {horta.bairro ? (
+                            <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>· {horta.bairro}</ThemedText>
+                          ) : null}
+                          {horta.tipo && (
+                            <View style={[
+                              styles.typeBadge,
+                              { backgroundColor: horta.tipo === "Escolar" ? "#4A90D920" : colors.tint + "20" }
+                            ]}>
+                              <ThemedText style={[
+                                styles.typeBadgeText,
+                                { color: horta.tipo === "Escolar" ? "#4A90D9" : colors.tint }
+                              ]}>
+                                {horta.tipo}
+                              </ThemedText>
+                            </View>
+                          )}
+                          <IconSymbol name="chevron.right" size={14} color={colors.muted} />
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                })
+              ) : (
+                <View style={styles.emptyState}>
+                  <IconSymbol name="magnifyingglass" size={40} color={colors.muted} />
+                  <ThemedText style={[styles.emptyTitle, { color: colors.foreground }]}>Sem resultados</ThemedText>
+                  <ThemedText style={[styles.emptyText, { color: colors.muted }]}>
+                    Nenhuma horta encontrada para "{searchQuery}"
+                  </ThemedText>
+                </View>
+              )
             )}
           </View>
         )}
@@ -365,9 +467,36 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollView: { flex: 1 },
   scrollContent: { padding: Spacing.md, paddingBottom: Spacing.xl * 2 },
-  header: { marginBottom: Spacing.lg },
+  header: { marginBottom: Spacing.md },
   headerTitle: { fontSize: 28, fontWeight: "bold" },
   headerSubtitle: { fontSize: 14, marginTop: 4 },
+
+  // Search
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    paddingVertical: 0,
+  },
+  clearButton: { padding: 2 },
+  resultCountRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: Spacing.md,
+    paddingHorizontal: 2,
+  },
+  resultCountText: { fontSize: 13 },
+
   yearSelector: {
     flexDirection: "row",
     gap: Spacing.xs,
@@ -392,7 +521,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     alignItems: "center",
   },
-  segmentText: { fontSize: 14, fontWeight: "600" },
+  segmentText: { fontSize: 13, fontWeight: "600" },
   filterContainer: { marginBottom: Spacing.md },
   filterChips: { flexDirection: "row", gap: Spacing.xs },
   filterChip: {
@@ -408,8 +537,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: Spacing.xl * 2,
   },
-  centerContent: { flex: 1, justifyContent: "center", alignItems: "center", gap: Spacing.md },
-  emptyText: { fontSize: 16, textAlign: "center" },
   rankingList: { gap: Spacing.sm },
   rankingItem: {
     flexDirection: "row",
@@ -456,6 +583,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
+    flexWrap: "wrap",
   },
   typeBadge: {
     paddingHorizontal: 6,
@@ -463,4 +591,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   typeBadgeText: { fontSize: 11, fontWeight: "500" },
+  // Empty state
+  emptyState: {
+    alignItems: "center",
+    paddingVertical: Spacing.xl * 2,
+    gap: Spacing.sm,
+  },
+  emptyTitle: { fontSize: 17, fontWeight: "600" },
+  emptyText: { fontSize: 14, textAlign: "center", paddingHorizontal: Spacing.lg },
 });

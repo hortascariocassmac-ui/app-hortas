@@ -59,3 +59,7 @@
 - [x] Atualizar tela de mapa com coordenadas reais
 - [x] Atualizar rankings com opção de Produção Percapta
 - [x] Suporte ao ano 2026 (dados parciais por mês)
+
+## Busca e Filtros
+
+- [x] Campo de busca na tela de Rankings (filtrar por nome, bairro ou AP)
