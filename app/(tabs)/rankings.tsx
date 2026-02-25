@@ -30,17 +30,22 @@ export default function RankingsScreen() {
   const [selectedYear, setSelectedYear] = useState(2026);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  const [tipoFilter, setTipoFilter] = useState<"Todas" | "Escolar" | "Comunit\u00e1ria">("Todas");
 
   const availableYears = [2026, 2025, 2024, 2023];
+
+  const tipoParam = tipoFilter === "Todas" ? undefined : tipoFilter;
 
   const { data: apData, isLoading: apLoading } = trpc.demo.byAP.useQuery({ year: selectedYear });
   const { data: topHortas, isLoading: hortasLoading } = trpc.demo.topHortas.useQuery({
     limit: 100,
     year: selectedYear,
+    tipo: tipoParam,
   });
   const { data: percaptaData, isLoading: percaptaLoading } = trpc.demo.rankingByPercapta.useQuery({
     limit: 100,
     year: selectedYear,
+    tipo: tipoParam,
   });
 
   const isLoading = apLoading || hortasLoading || percaptaLoading;
@@ -54,7 +59,7 @@ export default function RankingsScreen() {
 
   const normalizedQuery = normalizeText(searchQuery.trim());
 
-  // Filtered AP data: match AP name or "AP X"
+  // Filtered AP data: match AP name or "AP X" (AP view shows all types, no tipo filter)
   const filteredApData = useMemo(() => {
     if (!apData) return [];
     if (!normalizedQuery) return apData;
@@ -165,17 +170,22 @@ export default function RankingsScreen() {
           )}
         </View>
 
-        {/* Search result count */}
-        {searchQuery.length > 0 && (
+        {/* Search result count / active filters summary */}
+        {(searchQuery.length > 0 || tipoFilter !== "Todas") && (
           <View style={styles.resultCountRow}>
             <ThemedText style={[styles.resultCountText, { color: colors.muted }]}>
               {resultCount === 0
-                ? "Nenhum resultado encontrado"
-                : `${resultCount} resultado${resultCount !== 1 ? "s" : ""} encontrado${resultCount !== 1 ? "s" : ""}`}
+                ? "Nenhum resultado"
+                : `${resultCount} resultado${resultCount !== 1 ? "s" : ""}`}
             </ThemedText>
-            {resultCount > 0 && (
+            {searchQuery.length > 0 && (
               <ThemedText style={[styles.resultCountText, { color: colors.tint }]}>
                 {" "}para "{searchQuery}"
+              </ThemedText>
+            )}
+            {tipoFilter !== "Todas" && (
+              <ThemedText style={[styles.resultCountText, { color: tipoFilter === "Escolar" ? "#4A90D9" : colors.tint }]}>
+                {searchQuery.length > 0 ? " ·" : ""} {tipoFilter}
               </ThemedText>
             )}
           </View>
@@ -229,6 +239,36 @@ export default function RankingsScreen() {
             </ThemedText>
           </Pressable>
         </View>
+
+        {/* Tipo Filter (Escolar / Comunitária / Todas) — only for Horta and Percapta views */}
+        {viewMode !== "ap" && (
+          <View style={styles.tipoFilterRow}>
+            {(["Todas", "Escolar", "Comunit\u00e1ria"] as const).map((tipo) => {
+              const isActive = tipoFilter === tipo;
+              const badgeColor =
+                tipo === "Escolar" ? "#4A90D9" :
+                tipo === "Comunit\u00e1ria" ? colors.tint :
+                colors.muted;
+              return (
+                <Pressable
+                  key={tipo}
+                  style={[
+                    styles.tipoBadge,
+                    {
+                      backgroundColor: isActive ? badgeColor : colors.surface,
+                      borderColor: isActive ? badgeColor : colors.border,
+                    },
+                  ]}
+                  onPress={() => setTipoFilter(tipo)}
+                >
+                  <ThemedText style={[styles.tipoBadgeText, { color: isActive ? "#FFF" : colors.muted }]}>
+                    {tipo}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
 
         {/* Period Filter (only for AP and Horta views) */}
         {viewMode !== "percapta" && (
@@ -591,6 +631,20 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   typeBadgeText: { fontSize: 11, fontWeight: "500" },
+  // Tipo filter
+  tipoFilterRow: {
+    flexDirection: "row",
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  tipoBadge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1.5,
+  },
+  tipoBadgeText: { fontSize: 13, fontWeight: "600" },
+
   // Empty state
   emptyState: {
     alignItems: "center",
