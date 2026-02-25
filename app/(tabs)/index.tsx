@@ -32,10 +32,10 @@ export default function HomeScreen() {
   const [accessCode, setAccessCode] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
-  const [selectedYear, setSelectedYear] = useState(2025);
+  const [selectedYear, setSelectedYear] = useState(2026);
   const [selectedTipo, setSelectedTipo] = useState<HortaType>("Todas");
 
-  const availableYears = [2025, 2024, 2023];
+  const availableYears = [2026, 2025, 2024, 2023];
   const tipoOptions: HortaType[] = ["Todas", "Escolar", "Comunitária"];
 
   const handleLogin = async () => {

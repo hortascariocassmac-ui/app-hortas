@@ -16,7 +16,7 @@ import { Spacing, BorderRadius } from "@/constants/hortas-theme";
 import { useColors } from "@/hooks/use-colors";
 import { trpc } from "@/lib/trpc";
 
-type ViewMode = "ap" | "horta";
+type ViewMode = "ap" | "horta" | "percapta";
 type PeriodFilter = "year" | "quarter" | "month";
 
 export default function RankingsScreen() {
@@ -26,9 +26,9 @@ export default function RankingsScreen() {
 
   const [viewMode, setViewMode] = useState<ViewMode>("ap");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("year");
-  const [selectedYear, setSelectedYear] = useState(2025);
+  const [selectedYear, setSelectedYear] = useState(2026);
 
-  const availableYears = [2025, 2024, 2023];
+  const availableYears = [2026, 2025, 2024, 2023];
 
   const { data: apData, isLoading: apLoading } = trpc.demo.byAP.useQuery({ year: selectedYear });
   const { data: topHortas, isLoading: hortasLoading } = trpc.demo.topHortas.useQuery({
@@ -36,7 +36,13 @@ export default function RankingsScreen() {
     year: selectedYear,
   });
 
-  const isLoading = apLoading || hortasLoading;
+  const { data: percaptaData, isLoading: percaptaLoading } = trpc.demo.rankingByPercapta.useQuery({
+    limit: 20,
+    year: selectedYear,
+  });
+
+  const isLoading = apLoading || hortasLoading || percaptaLoading;
+  const maxPercaptaValue = percaptaData ? Math.max(...percaptaData.map(h => h.producaoPercapta ?? 0), 1) : 1;
 
   const formatNumber = (num: number): string => {
     if (num >= 1000000) {
@@ -120,6 +126,17 @@ export default function RankingsScreen() {
           >
             <ThemedText style={[styles.segmentText, { color: viewMode === "horta" ? "#FFF" : colors.foreground }]}>
               Por Horta
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.segmentButton,
+              viewMode === "percapta" && { backgroundColor: colors.tint },
+            ]}
+            onPress={() => setViewMode("percapta")}
+          >
+            <ThemedText style={[styles.segmentText, { color: viewMode === "percapta" ? "#FFF" : colors.foreground }]}>
+              Percapta
             </ThemedText>
           </Pressable>
         </View>
@@ -216,6 +233,56 @@ export default function RankingsScreen() {
                   </View>
                 );
               })
+            ) : viewMode === "percapta" ? (
+              percaptaData && percaptaData.length > 0 ? (
+                percaptaData.map((horta, index) => {
+                  const medalColor = getMedalColor(index);
+                  const progressWidth = ((horta.producaoPercapta ?? 0) / maxPercaptaValue) * 100;
+                  return (
+                    <Pressable
+                      key={`${horta.nome}-pc-${index}`}
+                      style={[styles.rankingItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                      onPress={() => navigateToHortaDetails(horta.nome)}
+                    >
+                      <View style={styles.rankingLeft}>
+                        {medalColor ? (
+                          <View style={[styles.medalContainer, { backgroundColor: medalColor }]}>
+                            <IconSymbol name="trophy.fill" size={16} color="#FFF" />
+                          </View>
+                        ) : (
+                          <View style={[styles.rankNumber, { backgroundColor: colors.border }]}>
+                            <ThemedText style={[styles.rankNumberText, { color: colors.muted }]}>{index + 1}</ThemedText>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.rankingContent}>
+                        <View style={styles.rankingHeader}>
+                          <ThemedText style={[styles.rankingName, { color: colors.foreground }]} numberOfLines={1}>{horta.nome}</ThemedText>
+                          <ThemedText style={[styles.rankingValue, { color: colors.tint }]}>
+                            {(horta.producaoPercapta ?? 0).toFixed(2).replace(".", ",")} kg/p
+                          </ThemedText>
+                        </View>
+                        <View style={[styles.progressBarContainer, { backgroundColor: colors.border }]}>
+                          <View style={[styles.progressBar, { width: `${progressWidth}%` as any, backgroundColor: medalColor || colors.tint }]} />
+                        </View>
+                        <View style={styles.hortaMeta}>
+                          <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>AP {horta.ap}</ThemedText>
+                          {horta.numMutirantes != null && (
+                            <ThemedText style={[styles.rankingSubtext, { color: colors.muted }]}>{horta.numMutirantes} multirantes</ThemedText>
+                          )}
+                          <IconSymbol name="chevron.right" size={14} color={colors.muted} />
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                })
+              ) : (
+                <View style={styles.centerContent}>
+                  <ThemedText style={[styles.emptyText, { color: colors.muted }]}>
+                    Dados de percapta não disponíveis para {selectedYear}
+                  </ThemedText>
+                </View>
+              )
             ) : (
               topHortas?.map((horta, index) => {
                 const medalColor = getMedalColor(index);

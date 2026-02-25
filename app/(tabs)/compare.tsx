@@ -30,7 +30,7 @@ export default function CompareScreen() {
   const [selectedYear, setSelectedYear] = useState<number>(2025);
   const [viewMode, setViewMode] = useState<"annual" | "quarterly">("annual");
 
-  const availableYears = [2025, 2024, 2023];
+  const availableYears = [2026, 2025, 2024, 2023];
 
   const { data: apData, isLoading: apLoading } = trpc.demo.byAP.useQuery({ year: selectedYear });
   const { data: quarterlyData, isLoading: quarterlyLoading } = trpc.demo.quarterly.useQuery({ year: selectedYear });

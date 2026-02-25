@@ -29,9 +29,9 @@ export default function HortaDetailsScreen() {
   const { isAuthenticated } = useAccessCode();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [selectedYear, setSelectedYear] = useState(2025);
+  const [selectedYear, setSelectedYear] = useState(2026);
 
-  const availableYears = [2025, 2024, 2023];
+  const availableYears = [2026, 2025, 2024, 2023];
 
   const { data: horta, isLoading } = trpc.production.hortaDetails.useQuery(
     { nome: decodeURIComponent(nome || ""), year: selectedYear },
@@ -178,14 +178,14 @@ export default function HortaDetailsScreen() {
                   {formatNumber(maxValue)} kg
                 </ThemedText>
               </View>
-              {activeHorta.area && (
+              {activeHorta.numMutirantes != null && (
                 <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
-                  <ThemedText style={[styles.statCardLabel, { color: colors.muted }]}>Área</ThemedText>
+                  <ThemedText style={[styles.statCardLabel, { color: colors.muted }]}>Multirantes</ThemedText>
                   <ThemedText style={[styles.statCardValue, { color: colors.foreground }]}>
-                    {activeHorta.area} m²
+                    {activeHorta.numMutirantes}
                   </ThemedText>
                   <ThemedText style={[styles.statCardSub, { color: colors.muted }]}>
-                    {activeHorta.area > 0 ? `${(activeHorta.producaoKg / activeHorta.area).toFixed(1)} kg/m²` : ""}
+                    pessoas
                   </ThemedText>
                 </View>
               )}
@@ -241,15 +241,44 @@ export default function HortaDetailsScreen() {
               </View>
             )}
 
-            {/* Address */}
-            {activeHorta.endereco && (
+            {/* Info Card: Código, Data Abertura, Endereço, Bairro, Percapta */}
+            {(activeHorta.codigo || activeHorta.dataAbertura || activeHorta.endereco || activeHorta.bairro || activeHorta.producaoPercapta) && (
               <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.infoRow}>
-                  <IconSymbol name="location.fill" size={18} color={colors.tint} />
-                  <ThemedText style={[styles.infoText, { color: colors.foreground }]}>
-                    {activeHorta.endereco}
-                  </ThemedText>
-                </View>
+                {activeHorta.codigo && (
+                  <View style={[styles.infoRow, { marginBottom: Spacing.sm }]}>
+                    <IconSymbol name="number" size={18} color={colors.tint} />
+                    <ThemedText style={[styles.infoLabel, { color: colors.muted }]}>Código:</ThemedText>
+                    <ThemedText style={[styles.infoText, { color: colors.foreground }]}>{activeHorta.codigo}</ThemedText>
+                  </View>
+                )}
+                {activeHorta.dataAbertura && (
+                  <View style={[styles.infoRow, { marginBottom: Spacing.sm }]}>
+                    <IconSymbol name="calendar" size={18} color={colors.tint} />
+                    <ThemedText style={[styles.infoLabel, { color: colors.muted }]}>Abertura:</ThemedText>
+                    <ThemedText style={[styles.infoText, { color: colors.foreground }]}>{activeHorta.dataAbertura}</ThemedText>
+                  </View>
+                )}
+                {activeHorta.endereco && (
+                  <View style={[styles.infoRow, { marginBottom: Spacing.sm }]}>
+                    <IconSymbol name="location.fill" size={18} color={colors.tint} />
+                    <ThemedText style={[styles.infoLabel, { color: colors.muted }]}>Endereço:</ThemedText>
+                    <ThemedText style={[styles.infoText, { color: colors.foreground }]}>{activeHorta.endereco}</ThemedText>
+                  </View>
+                )}
+                {activeHorta.bairro && (
+                  <View style={[styles.infoRow, { marginBottom: Spacing.sm }]}>
+                    <IconSymbol name="map.fill" size={18} color={colors.tint} />
+                    <ThemedText style={[styles.infoLabel, { color: colors.muted }]}>Bairro:</ThemedText>
+                    <ThemedText style={[styles.infoText, { color: colors.foreground }]}>{activeHorta.bairro}</ThemedText>
+                  </View>
+                )}
+                {activeHorta.producaoPercapta != null && activeHorta.producaoPercapta > 0 && (
+                  <View style={[styles.infoRow]}>
+                    <IconSymbol name="person.fill" size={18} color={colors.tint} />
+                    <ThemedText style={[styles.infoLabel, { color: colors.muted }]}>Percapta:</ThemedText>
+                    <ThemedText style={[styles.infoText, { color: colors.foreground }]}>{activeHorta.producaoPercapta.toFixed(2).replace(".", ",")} kg/pessoa</ThemedText>
+                  </View>
+                )}
               </View>
             )}
           </>
@@ -356,6 +385,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: Spacing.md,
   },
-  infoRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.sm },
+  infoRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  infoLabel: { fontSize: 13, fontWeight: "600", width: 72 },
   infoText: { flex: 1, fontSize: 14, lineHeight: 20 },
 });

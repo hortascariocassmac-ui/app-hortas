@@ -44,3 +44,18 @@
 - [ ] Comparativo entre anos (gráfico multi-ano)
 - [ ] Notificações de atualização de dados
 - [ ] Modo offline com cache local
+
+## Migração para Planilha Única
+
+- [x] Analisar estrutura da nova planilha Google Sheets unificada (abas 2023/2024/2025/2026)
+- [x] Reescrever sheets.ts para ler planilha única com abas por ano
+- [x] Converter dados de 2023 e 2024 de toneladas para quilos
+- [x] Suporte a campo "Data de abertura" (compatibilizar horta com ano/mês)
+- [x] Suporte a campo "Código" da horta
+- [x] Suporte a campos "Latitude" e "Longitude" para mapa
+- [x] Suporte a campo "N° de Multirantes"
+- [x] Suporte a campo "Produção Percapta" e ranking por percapta
+- [x] Atualizar tela de detalhes da horta com novos campos
+- [x] Atualizar tela de mapa com coordenadas reais
+- [x] Atualizar rankings com opção de Produção Percapta
+- [x] Suporte ao ano 2026 (dados parciais por mês)

@@ -9,13 +9,17 @@ import {
   getQuarterlyData,
   getMonthlyData,
   getRankingByHorta,
+  getRankingByPercapta,
   getAllHortas,
   getHortaDetails,
-  getAvailableYears,
   AP_NAMES,
   type HortaData,
   type HortaType,
 } from "./sheets";
+
+function getAvailableYears(): number[] {
+  return [2023, 2024, 2025, 2026];
+}
 
 // Input schema for year and type filter
 const yearFilterInput = z.object({
@@ -124,6 +128,17 @@ export const appRouter = router({
         return await getAllHortas(input?.year || 2024, input?.tipo as HortaType);
       }),
 
+    // Get ranking by per capita production
+    rankingByPercapta: protectedProcedure
+      .input(z.object({
+        limit: z.number().min(1).max(100).default(20),
+        year: z.number().min(2020).max(2030).default(2025),
+        tipo: z.enum(["Escolar", "Comunit\u00e1ria", "Todas"]).optional(),
+      }))
+      .query(async ({ input }) => {
+        return await getRankingByPercapta(input.year, input.tipo as HortaType, input.limit);
+      }),
+
     // Get yearly comparison across all available years
     yearlyComparison: protectedProcedure
       .input(z.object({
@@ -195,6 +210,17 @@ export const appRouter = router({
       .input(yearFilterInput.optional())
       .query(async ({ input }) => {
         return await getAllHortas(input?.year || 2024, input?.tipo as HortaType);
+      }),
+
+    // Get ranking by per capita production (public)
+    rankingByPercapta: publicProcedure
+      .input(z.object({
+        limit: z.number().min(1).max(100).default(20),
+        year: z.number().min(2020).max(2030).default(2025),
+        tipo: z.enum(["Escolar", "Comunit\u00e1ria", "Todas"]).optional(),
+      }))
+      .query(async ({ input }) => {
+        return await getRankingByPercapta(input.year, input.tipo as HortaType, input.limit);
       }),
 
     // Get yearly comparison

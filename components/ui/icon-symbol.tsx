@@ -52,6 +52,7 @@ const MAPPING = {
   "book.fill": "menu-book",
   "star.fill": "star",
   "arrow.clockwise": "refresh",
+  "number": "tag",
 } as IconMapping;
 
 /**
