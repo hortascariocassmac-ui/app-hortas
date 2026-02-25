@@ -1,5 +1,4 @@
 // Fallback for using MaterialIcons on Android and web.
-
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { SymbolWeight, SymbolViewProps } from "expo-symbols";
 import { ComponentProps } from "react";
@@ -9,15 +8,50 @@ type IconMapping = Record<SymbolViewProps["name"], ComponentProps<typeof Materia
 type IconSymbolName = keyof typeof MAPPING;
 
 /**
- * Add your SF Symbols to Material Icons mappings here.
- * - see Material Icons in the [Icons Directory](https://icons.expo.fyi).
- * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
+ * SF Symbols to Material Icons mappings for Hortas Cariocas app
  */
 const MAPPING = {
+  // Navigation icons
   "house.fill": "home",
+  "map.fill": "map",
+  "trophy.fill": "emoji-events",
+  "person.fill": "person",
+
+  // Action icons
   "paperplane.fill": "send",
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
+  "chevron.left": "chevron-left",
+  "gearshape.fill": "settings",
+  "magnifyingglass": "search",
+  "bell.fill": "notifications",
+  "plus": "add",
+  "xmark": "close",
+  "xmark.circle.fill": "cancel",
+  "doc.fill": "description",
+
+  // Data icons
+  "chart.bar.fill": "bar-chart",
+  "chart.line.uptrend.xyaxis": "show-chart",
+  "leaf.fill": "eco",
+  "location.fill": "location-on",
+
+  // Status icons
+  "checkmark.circle.fill": "check-circle",
+  "exclamationmark.triangle.fill": "warning",
+  "info.circle.fill": "info",
+
+  // Misc icons
+  "arrow.up": "arrow-upward",
+  "arrow.down": "arrow-downward",
+  "calendar": "calendar-today",
+  "clock.fill": "schedule",
+  "square.and.arrow.up": "share",
+  "doc.text.fill": "description",
+  "person.3.fill": "group",
+  "book.fill": "menu-book",
+  "star.fill": "star",
+  "arrow.clockwise": "refresh",
 } as IconMapping;
 
 /**
