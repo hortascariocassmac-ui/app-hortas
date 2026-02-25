@@ -68,3 +68,4 @@
 ## Bugs
 
 - [x] Aba de Início não exibe dados (corrigido: endpoints production convertidos para publicProcedure)
+- [x] Gráfico de produção mensal exibe apenas 6 meses — corrigido para 12 meses com scroll horizontal

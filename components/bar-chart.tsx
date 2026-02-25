@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View, Dimensions } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { ThemedText } from "./themed-text";
 import { useColors } from "@/hooks/use-colors";
 import { BorderRadius, Spacing } from "@/constants/hortas-theme";
@@ -16,107 +16,118 @@ interface BarChartProps {
   showValues?: boolean;
 }
 
+const BAR_WIDTH = 32;
+const BAR_GAP = 12;
+
 export function BarChart({ data, title, height = 200, showValues = true }: BarChartProps) {
   const colors = useColors();
-  
-  const maxValue = Math.max(...data.map(d => d.value), 1);
-  const screenWidth = Dimensions.get("window").width;
-  const chartWidth = screenWidth - Spacing.md * 4;
-  const barWidth = Math.min((chartWidth / data.length) - 8, 40);
+
+  const maxValue = Math.max(...data.map((d) => d.value), 1);
+  const chartAreaHeight = height - 40; // reserve space for labels
 
   const formatValue = (value: number): string => {
-    if (value >= 1000000) {
-      return `${(value / 1000000).toFixed(1)}M`;
-    }
-    if (value >= 1000) {
-      return `${(value / 1000).toFixed(1)}K`;
-    }
+    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
     return value.toFixed(0);
   };
 
+  // Highlight the current month (0-indexed)
+  const currentMonthIndex = new Date().getMonth();
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View>
       {title && (
         <ThemedText style={[styles.title, { color: colors.foreground }]}>{title}</ThemedText>
       )}
-      
-      <View style={[styles.chartContainer, { height }]}>
-        <View style={styles.barsContainer}>
-          {data.map((item, index) => {
-            const barHeight = (item.value / maxValue) * (height - 40);
-            
-            return (
-              <View key={index} style={styles.barWrapper}>
-                <View style={styles.barColumn}>
-                  {showValues && item.value > 0 && (
-                    <ThemedText style={[styles.valueLabel, { color: colors.muted }]}>
-                      {formatValue(item.value)}
-                    </ThemedText>
-                  )}
-                  <View
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, { height: height + 8 }]}
+      >
+        {data.map((item, index) => {
+          const barHeight = Math.max((item.value / maxValue) * chartAreaHeight, item.value > 0 ? 4 : 2);
+          const isCurrentMonth = index === currentMonthIndex;
+          const barColor = isCurrentMonth ? colors.tint : colors.tint + "99";
+
+          return (
+            <View key={index} style={[styles.barWrapper, { width: BAR_WIDTH + BAR_GAP }]}>
+              {/* Value label */}
+              <View style={[styles.valueArea, { height: chartAreaHeight }]}>
+                {showValues && item.value > 0 && (
+                  <ThemedText
                     style={[
-                      styles.bar,
-                      {
-                        height: Math.max(barHeight, 4),
-                        width: barWidth,
-                        backgroundColor: colors.tint,
-                      },
+                      styles.valueLabel,
+                      { color: isCurrentMonth ? colors.tint : colors.muted },
                     ]}
-                  />
-                </View>
-                <ThemedText style={[styles.label, { color: colors.muted }]}>
-                  {item.label}
-                </ThemedText>
+                  >
+                    {formatValue(item.value)}
+                  </ThemedText>
+                )}
+                {/* Bar */}
+                <View
+                  style={[
+                    styles.bar,
+                    {
+                      height: barHeight,
+                      width: BAR_WIDTH,
+                      backgroundColor: barColor,
+                      borderRadius: BorderRadius.sm,
+                    },
+                  ]}
+                />
               </View>
-            );
-          })}
-        </View>
-      </View>
+
+              {/* Month label */}
+              <ThemedText
+                style={[
+                  styles.label,
+                  {
+                    color: isCurrentMonth ? colors.tint : colors.muted,
+                    fontWeight: isCurrentMonth ? "700" : "400",
+                  },
+                ]}
+              >
+                {item.label}
+              </ThemedText>
+            </View>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-  },
   title: {
     fontSize: 16,
     fontWeight: "600",
     marginBottom: Spacing.md,
   },
-  chartContainer: {
-    justifyContent: "flex-end",
-  },
-  barsContainer: {
+  scrollContent: {
     flexDirection: "row",
-    justifyContent: "space-around",
     alignItems: "flex-end",
-    flex: 1,
-    paddingBottom: 24,
+    paddingHorizontal: Spacing.xs,
   },
   barWrapper: {
     alignItems: "center",
   },
-  barColumn: {
-    alignItems: "center",
+  valueArea: {
     justifyContent: "flex-end",
-    flex: 1,
+    alignItems: "center",
+    gap: 4,
   },
   bar: {
-    borderRadius: BorderRadius.sm,
-    minHeight: 4,
+    minHeight: 2,
   },
   valueLabel: {
-    fontSize: 10,
-    marginBottom: 4,
+    fontSize: 9,
     fontWeight: "500",
+    textAlign: "center",
   },
   label: {
-    fontSize: 11,
-    marginTop: 8,
+    fontSize: 10,
+    marginTop: 6,
     textAlign: "center",
   },
 });

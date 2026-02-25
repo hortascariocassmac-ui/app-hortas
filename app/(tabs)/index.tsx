@@ -100,7 +100,7 @@ export default function HomeScreen() {
     return "Boa noite";
   };
 
-  const monthlyChartData = monthlyData?.slice(0, 6).map((m) => ({
+  const monthlyChartData = monthlyData?.map((m) => ({
     label: m.month.substring(0, 3).toUpperCase(),
     value: m.totalKg,
   })) || [];
@@ -336,7 +336,7 @@ export default function HomeScreen() {
                 Produção Mensal (kg)
               </ThemedText>
               <ThemedText style={[styles.chartSubtitle, { color: colors.muted }]}>
-                Primeiros 6 meses de {selectedYear}
+                Produção mensal de {selectedYear}
               </ThemedText>
               {monthlyChartData.length > 0 ? (
                 <BarChart data={monthlyChartData} height={180} />
