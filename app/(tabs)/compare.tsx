@@ -26,6 +26,9 @@ export default function CompareScreen() {
 
   const [selectedYear, setSelectedYear] = useState<number>(2026);
   const [viewMode, setViewMode] = useState<"anual" | "mensal" | "trimestral">("anual");
+  const [tipoFiltro, setTipoFiltro] = useState<"Todas" | "Escolar" | "Comunit\u00e1ria">("Todas");
+
+  const tipoParam = tipoFiltro === "Todas" ? undefined : tipoFiltro;
 
   const formatNumber = (num: number): string => {
     if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(".", ",")}M`;
@@ -37,21 +40,31 @@ export default function CompareScreen() {
 
   // Yearly comparison across all years (for the "Anual" tab)
   const { data: yearlyComparison, isLoading: yearlyLoading } =
-    trpc.production.yearlyComparison.useQuery(undefined, {
-      enabled: viewMode === "anual",
-    });
+    trpc.production.yearlyComparison.useQuery(
+      tipoParam ? { tipo: tipoParam } : undefined,
+      { enabled: viewMode === "anual" },
+    );
 
   // AP breakdown for selected year (for the "Anual" tab detail)
   const { data: apData, isLoading: apLoading } =
-    trpc.production.byAP.useQuery({ year: selectedYear }, { enabled: viewMode === "anual" });
+    trpc.production.byAP.useQuery(
+      { year: selectedYear, tipo: tipoParam },
+      { enabled: viewMode === "anual" },
+    );
 
   // Monthly data for selected year (for the "Mensal" tab)
   const { data: monthlyData, isLoading: monthlyLoading } =
-    trpc.production.monthly.useQuery({ year: selectedYear }, { enabled: viewMode === "mensal" });
+    trpc.production.monthly.useQuery(
+      { year: selectedYear, tipo: tipoParam },
+      { enabled: viewMode === "mensal" },
+    );
 
   // Quarterly data for selected year (for the "Trimestral" tab)
   const { data: quarterlyData, isLoading: quarterlyLoading } =
-    trpc.production.quarterly.useQuery({ year: selectedYear }, { enabled: viewMode === "trimestral" });
+    trpc.production.quarterly.useQuery(
+      { year: selectedYear, tipo: tipoParam },
+      { enabled: viewMode === "trimestral" },
+    );
 
   const isLoading =
     (viewMode === "anual" && (yearlyLoading || apLoading)) ||
@@ -118,6 +131,37 @@ export default function CompareScreen() {
               </ThemedText>
             </Pressable>
           ))}
+        </View>
+
+        {/* Tipo Filter Chips */}
+        <View style={styles.tipoFilterRow}>
+          {(["Todas", "Escolar", "Comunit\u00e1ria"] as const).map((tipo) => {
+            const isActive = tipoFiltro === tipo;
+            const chipColor =
+              tipo === "Escolar" ? "#1565C0" : tipo === "Comunit\u00e1ria" ? colors.tint : colors.muted;
+            return (
+              <Pressable
+                key={tipo}
+                style={[
+                  styles.tipoChip,
+                  {
+                    backgroundColor: isActive ? chipColor : colors.surface,
+                    borderColor: isActive ? chipColor : colors.border,
+                  },
+                ]}
+                onPress={() => setTipoFiltro(tipo)}
+              >
+                <ThemedText
+                  style={[
+                    styles.tipoChipText,
+                    { color: isActive ? "#FFF" : colors.muted },
+                  ]}
+                >
+                  {tipo}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
         </View>
 
         {/* Year Selector — shown in Mensal and Trimestral modes */}
@@ -702,4 +746,21 @@ const styles = StyleSheet.create({
   quarterAPDot: { width: 8, height: 8, borderRadius: 4 },
   quarterAPName: { flex: 1, fontSize: 13 },
   quarterAPValue: { fontSize: 13, fontWeight: "500" },
+
+  // Tipo filter chips
+  tipoFilterRow: {
+    flexDirection: "row",
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  tipoChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  tipoChipText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
 });

@@ -70,3 +70,4 @@
 - [x] Aba de Início não exibe dados (corrigido: endpoints production convertidos para publicProcedure)
 - [x] Gráfico de produção mensal exibe apenas 6 meses — corrigido para 12 meses com scroll horizontal
 - [x] Gráfico de barras comparativo anual (2023–2026) na tela Comparativo
+- [x] Filtros por tipo (Todas / Escolar / Comunitária) na tela Comparativo
