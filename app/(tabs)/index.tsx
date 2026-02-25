@@ -48,12 +48,13 @@ export default function HomeScreen() {
   const showData = isAuthenticated || demoMode;
   const queryInput = { year: selectedYear, tipo: selectedTipo === "Todas" ? undefined : selectedTipo };
 
+  // All endpoints are now public — no auth token needed
   const {
     data: annualData,
     isLoading: annualLoading,
     refetch: refetchAnnual,
   } = trpc.production.annual.useQuery(queryInput, {
-    enabled: isAuthenticated && !demoMode,
+    enabled: showData,
   });
 
   const {
@@ -61,7 +62,7 @@ export default function HomeScreen() {
     isLoading: monthlyLoading,
     refetch: refetchMonthly,
   } = trpc.production.monthly.useQuery(queryInput, {
-    enabled: isAuthenticated && !demoMode,
+    enabled: showData,
   });
 
   const {
@@ -69,61 +70,25 @@ export default function HomeScreen() {
     isLoading: quarterlyLoading,
     refetch: refetchQuarterly,
   } = trpc.production.quarterly.useQuery(queryInput, {
-    enabled: isAuthenticated && !demoMode,
+    enabled: showData,
   });
-
-  const {
-    data: demoAnnualData,
-    isLoading: demoAnnualLoading,
-    refetch: refetchDemoAnnual,
-  } = trpc.demo.annual.useQuery(queryInput, {
-    enabled: demoMode,
-  });
-
-  const {
-    data: demoMonthlyData,
-    isLoading: demoMonthlyLoading,
-    refetch: refetchDemoMonthly,
-  } = trpc.demo.monthly.useQuery(queryInput, {
-    enabled: demoMode,
-  });
-
-  const {
-    data: demoQuarterlyData,
-    isLoading: demoQuarterlyLoading,
-    refetch: refetchDemoQuarterly,
-  } = trpc.demo.quarterly.useQuery(queryInput, {
-    enabled: demoMode,
-  });
-
-  const activeAnnualData = demoMode ? demoAnnualData : annualData;
-  const activeMonthlyData = demoMode ? demoMonthlyData : monthlyData;
-  const activeQuarterlyData = demoMode ? demoQuarterlyData : quarterlyData;
 
   const onRefresh = async () => {
     setRefreshing(true);
-    if (demoMode) {
-      await Promise.all([refetchDemoAnnual(), refetchDemoMonthly(), refetchDemoQuarterly()]);
-    } else {
-      await Promise.all([refetchAnnual(), refetchMonthly(), refetchQuarterly()]);
-    }
+    await Promise.all([refetchAnnual(), refetchMonthly(), refetchQuarterly()]);
     setRefreshing(false);
   };
 
   const formatNumber = (num: number): string => {
-    if (num >= 1000000) {
-      return `${(num / 1000000).toFixed(1).replace(".", ",")}M`;
-    }
-    if (num >= 1000) {
-      return `${(num / 1000).toFixed(1).replace(".", ",")}K`;
-    }
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(".", ",")}M`;
+    if (num >= 1000) return `${(num / 1000).toFixed(1).replace(".", ",")}K`;
     return num.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   };
 
   const getCurrentMonth = (): string => {
     const months = [
       "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-      "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+      "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
     ];
     return months[new Date().getMonth()];
   };
@@ -135,16 +100,17 @@ export default function HomeScreen() {
     return "Boa noite";
   };
 
-  const monthlyChartData = activeMonthlyData?.slice(0, 6).map((m) => ({
+  const monthlyChartData = monthlyData?.slice(0, 6).map((m) => ({
     label: m.month.substring(0, 3).toUpperCase(),
     value: m.totalKg,
   })) || [];
 
   const currentMonthIndex = new Date().getMonth();
-  const currentMonthProduction = activeMonthlyData?.[currentMonthIndex]?.totalKg || 0;
+  const currentMonthProduction = monthlyData?.[currentMonthIndex]?.totalKg || 0;
   const currentQuarterIndex = Math.floor(currentMonthIndex / 3);
-  const currentQuarterProduction = activeQuarterlyData?.[currentQuarterIndex]?.totalKg || 0;
+  const currentQuarterProduction = quarterlyData?.[currentQuarterIndex]?.totalKg || 0;
 
+  // Show login screen if not authenticated and not in demo mode
   if (!authLoading && !isAuthenticated && !demoMode) {
     return (
       <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
@@ -168,7 +134,7 @@ export default function HomeScreen() {
                   backgroundColor: colors.surface,
                   color: colors.foreground,
                   borderColor: authError ? colors.error : colors.border,
-                }
+                },
               ]}
               placeholder="Digite o código de acesso"
               placeholderTextColor={colors.muted}
@@ -191,7 +157,7 @@ export default function HomeScreen() {
             style={[
               styles.loginButton,
               { backgroundColor: colors.tint },
-              !accessCode.trim() && styles.loginButtonDisabled
+              !accessCode.trim() && styles.loginButtonDisabled,
             ]}
             onPress={handleLogin}
             disabled={isLoggingIn || !accessCode.trim()}
@@ -220,9 +186,7 @@ export default function HomeScreen() {
     );
   }
 
-  const isLoading = demoMode
-    ? (demoAnnualLoading || demoMonthlyLoading || demoQuarterlyLoading)
-    : (annualLoading || monthlyLoading || quarterlyLoading);
+  const isLoading = annualLoading || monthlyLoading || quarterlyLoading;
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
@@ -281,14 +245,14 @@ export default function HomeScreen() {
                     {
                       backgroundColor: selectedYear === year ? colors.tint : colors.surface,
                       borderColor: selectedYear === year ? colors.tint : colors.border,
-                    }
+                    },
                   ]}
                   onPress={() => setSelectedYear(year)}
                 >
                   <ThemedText
                     style={[
                       styles.filterButtonText,
-                      { color: selectedYear === year ? "#FFF" : colors.foreground }
+                      { color: selectedYear === year ? "#FFF" : colors.foreground },
                     ]}
                   >
                     {year}
@@ -309,14 +273,14 @@ export default function HomeScreen() {
                     {
                       backgroundColor: selectedTipo === tipo ? colors.tint : colors.surface,
                       borderColor: selectedTipo === tipo ? colors.tint : colors.border,
-                    }
+                    },
                   ]}
                   onPress={() => setSelectedTipo(tipo)}
                 >
                   <ThemedText
                     style={[
                       styles.filterButtonText,
-                      { color: selectedTipo === tipo ? "#FFF" : colors.foreground }
+                      { color: selectedTipo === tipo ? "#FFF" : colors.foreground },
                     ]}
                   >
                     {tipo}
@@ -339,9 +303,9 @@ export default function HomeScreen() {
             <View style={styles.metricsGrid}>
               <MetricCard
                 title="Produção Anual"
-                value={`${formatNumber(activeAnnualData?.totalKg || 0)} kg`}
+                value={`${formatNumber(annualData?.totalKg || 0)} kg`}
                 icon="chart.bar.fill"
-                subtitle={`${activeAnnualData?.totalHortas || 0} hortas ativas`}
+                subtitle={`${annualData?.totalHortas || 0} hortas ativas`}
               />
               <MetricCard
                 title={getCurrentMonth()}
@@ -390,7 +354,7 @@ export default function HomeScreen() {
               <ThemedText style={[styles.summaryTitle, { color: colors.foreground }]}>
                 Resumo Trimestral
               </ThemedText>
-              {activeQuarterlyData?.map((quarter, index) => (
+              {quarterlyData?.map((quarter, index) => (
                 <View
                   key={index}
                   style={[styles.summaryRow, { borderBottomColor: colors.border }]}
@@ -412,16 +376,11 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: Spacing.md,
-    paddingBottom: Spacing.xl * 2,
-  },
+  container: { flex: 1 },
+  scrollView: { flex: 1 },
+  scrollContent: { padding: Spacing.md, paddingBottom: Spacing.xl * 2 },
+
+  // Login screen
   loginContainer: {
     flex: 1,
     justifyContent: "center",
@@ -436,195 +395,116 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.lg,
   },
-  appTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
-    marginBottom: Spacing.xs,
-  },
-  appSubtitle: {
-    fontSize: 16,
-    marginBottom: Spacing.xl,
-  },
-  inputContainer: {
-    width: "100%",
-    marginBottom: Spacing.md,
-  },
+  appTitle: { fontSize: 28, fontWeight: "bold", marginBottom: Spacing.xs },
+  appSubtitle: { fontSize: 16, marginBottom: Spacing.xl },
+  inputContainer: { width: "100%", marginBottom: Spacing.md },
   codeInput: {
     width: "100%",
-    height: 50,
+    height: 52,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     paddingHorizontal: Spacing.md,
     fontSize: 16,
     textAlign: "center",
+    letterSpacing: 2,
   },
-  errorText: {
-    fontSize: 14,
-    marginTop: Spacing.xs,
-    textAlign: "center",
-  },
+  errorText: { fontSize: 13, marginTop: Spacing.xs, textAlign: "center" },
   loginButton: {
     width: "100%",
-    height: 50,
+    height: 52,
     borderRadius: BorderRadius.md,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Spacing.md,
   },
-  loginButtonDisabled: {
-    opacity: 0.5,
-  },
-  loginButtonText: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "600",
-  },
+  loginButtonDisabled: { opacity: 0.5 },
+  loginButtonText: { color: "#FFF", fontSize: 16, fontWeight: "600" },
   demoButton: {
     width: "100%",
-    height: 50,
+    height: 52,
     borderRadius: BorderRadius.md,
-    borderWidth: 2,
+    borderWidth: 1.5,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Spacing.lg,
   },
-  demoButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  loginHint: {
-    fontSize: 14,
-    textAlign: "center",
-  },
+  demoButtonText: { fontSize: 16, fontWeight: "500" },
+  loginHint: { fontSize: 13, textAlign: "center" },
+
+  // Dashboard
   demoBanner: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: Spacing.xs,
     padding: Spacing.sm,
     borderRadius: BorderRadius.sm,
     marginBottom: Spacing.md,
-    gap: Spacing.xs,
   },
-  demoBannerText: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  demoBannerLink: {
-    fontSize: 14,
-    fontWeight: "600",
-    textDecorationLine: "underline",
-  },
+  demoBannerText: { flex: 1, fontSize: 13, fontWeight: "500" },
+  demoBannerLink: { fontSize: 13, fontWeight: "600" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: Spacing.lg,
+    alignItems: "center",
+    marginBottom: Spacing.md,
   },
-  greeting: {
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
-  },
+  greeting: { fontSize: 14 },
+  headerTitle: { fontSize: 28, fontWeight: "bold" },
   dateContainer: {
     flexDirection: "row",
     alignItems: "center",
+    gap: Spacing.xs,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.sm,
-    gap: 4,
   },
-  dateText: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  filtersContainer: {
-    marginBottom: Spacing.lg,
-  },
-  filterSection: {
-    marginBottom: Spacing.sm,
-  },
-  filterLabel: {
-    fontSize: 12,
-    fontWeight: "500",
-    marginBottom: Spacing.xs,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  filterButtons: {
-    flexDirection: "row",
-    gap: Spacing.xs,
-  },
+  dateText: { fontSize: 14, fontWeight: "600" },
+  filtersContainer: { gap: Spacing.sm, marginBottom: Spacing.md },
+  filterSection: { gap: Spacing.xs },
+  filterLabel: { fontSize: 12, fontWeight: "500", textTransform: "uppercase", letterSpacing: 0.5 },
+  filterButtons: { flexDirection: "row", gap: Spacing.xs, flexWrap: "wrap" },
   filterButton: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
   },
-  filterButtonText: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
+  filterButtonText: { fontSize: 14, fontWeight: "500" },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     paddingVertical: Spacing.xl * 2,
+    gap: Spacing.sm,
   },
-  loadingText: {
-    marginTop: Spacing.md,
-    fontSize: 16,
-  },
+  loadingText: { fontSize: 14 },
   metricsGrid: {
     flexDirection: "row",
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
   chartContainer: {
+    borderRadius: BorderRadius.md,
     padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
   },
-  chartTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 4,
-  },
-  chartSubtitle: {
-    fontSize: 14,
-    marginBottom: Spacing.md,
-  },
-  noDataContainer: {
-    height: 180,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  noDataText: {
-    fontSize: 16,
-  },
+  chartTitle: { fontSize: 16, fontWeight: "600", marginBottom: 4 },
+  chartSubtitle: { fontSize: 13, marginBottom: Spacing.md },
+  noDataContainer: { height: 100, justifyContent: "center", alignItems: "center" },
+  noDataText: { fontSize: 14 },
   summaryContainer: {
+    borderRadius: BorderRadius.md,
     padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-  },
-  summaryTitle: {
-    fontSize: 18,
-    fontWeight: "600",
     marginBottom: Spacing.md,
   },
+  summaryTitle: { fontSize: 16, fontWeight: "600", marginBottom: Spacing.sm },
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
-  summaryLabel: {
-    fontSize: 16,
-  },
-  summaryValue: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
+  summaryLabel: { fontSize: 14 },
+  summaryValue: { fontSize: 14, fontWeight: "600" },
 });

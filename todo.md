@@ -64,3 +64,7 @@
 
 - [x] Campo de busca na tela de Rankings (filtrar por nome, bairro ou AP)
 - [x] Filtro rápido por tipo (Escolar / Comunitária / Todas) na tela de Rankings
+
+## Bugs
+
+- [x] Aba de Início não exibe dados (corrigido: endpoints production convertidos para publicProcedure)

@@ -1,7 +1,7 @@
 import { COOKIE_NAME } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import {
   getYearlyData,
@@ -60,43 +60,43 @@ export const appRouter = router({
     }),
   }),
 
-  // Production data endpoints (protected - requires login)
+  // Production data endpoints (public - auth handled locally via access code)
   production: router({
     // Get available years
-    availableYears: protectedProcedure.query(() => {
+    availableYears: publicProcedure.query(() => {
       return getAvailableYears();
     }),
 
     // Get annual production summary
-    annual: protectedProcedure
+    annual: publicProcedure
       .input(yearFilterInput.optional())
       .query(async ({ input }) => {
         return await getYearlyData(input?.year || 2024, input?.tipo as HortaType);
       }),
 
     // Get production by AP
-    byAP: protectedProcedure
+    byAP: publicProcedure
       .input(yearFilterInput.optional())
       .query(async ({ input }) => {
         return await getRankingByAP(input?.year || 2024, input?.tipo as HortaType);
       }),
 
     // Get quarterly production
-    quarterly: protectedProcedure
+    quarterly: publicProcedure
       .input(yearFilterInput.optional())
       .query(async ({ input }) => {
         return await getQuarterlyData(input?.year || 2024, input?.tipo as HortaType);
       }),
 
     // Get monthly production
-    monthly: protectedProcedure
+    monthly: publicProcedure
       .input(yearFilterInput.optional())
       .query(async ({ input }) => {
         return await getMonthlyData(input?.year || 2024, input?.tipo as HortaType);
       }),
 
     // Get top producing hortas
-    topHortas: protectedProcedure
+    topHortas: publicProcedure
       .input(z.object({ 
         limit: z.number().min(1).max(100).default(10),
         year: z.number().min(2020).max(2030).default(2024),
@@ -112,7 +112,7 @@ export const appRouter = router({
     }),
 
     // Get horta details by name
-    hortaDetails: protectedProcedure
+    hortaDetails: publicProcedure
       .input(z.object({ 
         nome: z.string(),
         year: z.number().min(2020).max(2030).default(2024),
@@ -122,14 +122,14 @@ export const appRouter = router({
       }),
 
     // Get all hortas for listing
-    allHortas: protectedProcedure
+    allHortas: publicProcedure
       .input(yearFilterInput.optional())
       .query(async ({ input }) => {
         return await getAllHortas(input?.year || 2024, input?.tipo as HortaType);
       }),
 
     // Get ranking by per capita production
-    rankingByPercapta: protectedProcedure
+    rankingByPercapta: publicProcedure
       .input(z.object({
         limit: z.number().min(1).max(100).default(20),
         year: z.number().min(2020).max(2030).default(2025),
@@ -140,7 +140,7 @@ export const appRouter = router({
       }),
 
     // Get yearly comparison across all available years
-    yearlyComparison: protectedProcedure
+    yearlyComparison: publicProcedure
       .input(z.object({
         tipo: z.enum(["Escolar", "Comunitária", "Todas"]).optional(),
       }).optional())
